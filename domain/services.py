@@ -1,0 +1,281 @@
+"""Domain services for business logic."""
+
+import datetime
+from functools import lru_cache
+from typing import Any
+
+from sqlalchemy import insert, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from domain.models import Client, ClientProfile, DocumentType, DriverLicense, Passport, Phone
+from infrastructure.database import client_documents_table, clients_table, db_manager
+
+
+class ClientService:
+    """Service for client operations."""
+
+    def __init__(self, session_factory: async_sessionmaker) -> None:
+        self.session_factory = session_factory
+
+    async def create_client(self, client: Client) -> int:
+        """Create a new client and return its ID."""
+        async with self.session_factory() as session:
+            try:
+                query = (
+                    insert(clients_table)
+                    .values(
+                        first_name=client.first_name,
+                        last_name=client.last_name,
+                        middle_name=client.middle_name,
+                        phone=client.phone.normalized,
+                        email=client.email,
+                        telegram_username=client.telegram_username,
+                    )
+                    .returning(clients_table.c.id)
+                )
+
+                result = await session.execute(query)
+                client_id: int = result.scalar_one()
+                await session.commit()
+                return client_id
+            except IntegrityError as e:
+                await session.rollback()
+                if "UNIQUE constraint failed: clients.phone" in str(e):
+                    raise ValueError(f"Клиент с номером телефона {str(client.phone)} уже существует") from None
+                raise ValueError(f"Ошибка создания клиента: {e}") from e
+
+    async def get_client_by_id(self, client_id: int) -> dict[str, Any] | None:
+        """Get client by ID."""
+        async with self.session_factory() as session:
+            query = select(clients_table).where(clients_table.c.id == client_id)
+            result = await session.execute(query)
+            row = result.fetchone()
+
+            if not row:
+                return None
+
+            return {
+                "id": row.id,
+                "first_name": row.first_name,
+                "last_name": row.last_name,
+                "middle_name": row.middle_name,
+                "phone": Phone(row.phone),
+                "email": row.email,
+                "telegram_username": row.telegram_username,
+                "created_at": row.created_at,
+                "updated_at": row.updated_at,
+            }
+
+    async def get_all_clients(self) -> list[dict[str, Any]]:
+        """Get all clients."""
+        async with self.session_factory() as session:
+            query = select(clients_table).order_by(clients_table.c.last_name, clients_table.c.first_name)
+            result = await session.execute(query)
+            rows = result.fetchall()
+
+            return [
+                {
+                    "id": row.id,
+                    "full_name": f"{row.last_name} {row.first_name} {row.middle_name or ''}".strip(),
+                    "phone": Phone(row.phone),
+                    "email": row.email,
+                    "telegram_username": row.telegram_username,
+                    "created_at": row.created_at,
+                }
+                for row in rows
+            ]
+
+    async def search_clients(self, query: str) -> list[dict[str, Any]]:
+        """Search clients by last name or phone."""
+        normalized_query = query.strip()
+
+        async with self.session_factory() as session:
+            search_query = (
+                select(clients_table)
+                .where(
+                    clients_table.c.last_name.like(f"%{normalized_query.capitalize()}%")
+                    | clients_table.c.phone.like(f"%{normalized_query}%")
+                )
+                .order_by(clients_table.c.last_name, clients_table.c.first_name)
+            )
+
+            result = await session.execute(search_query)
+            rows = result.fetchall()
+
+            return [
+                {
+                    "id": row.id,
+                    "full_name": f"{row.last_name} {row.first_name} {row.middle_name or ''}".strip(),
+                    "phone": Phone(row.phone),
+                    "email": row.email,
+                    "telegram_username": row.telegram_username,
+                    "created_at": row.created_at,
+                }
+                for row in rows
+            ]
+
+    async def get_client_profile(self, client_id: int) -> ClientProfile | None:
+        """Get client profile with documents."""
+        # Получаем данные клиента
+        client_data = await self.get_client_by_id(client_id)
+        if not client_data:
+            return None
+
+        # Получаем документы клиента
+        documents = await self._get_client_documents(client_id)
+
+        # Создаем объекты документов
+        passport = None
+        driver_license = None
+
+        if documents.get("passport"):
+            passport_data = documents["passport"]
+            if passport_data:
+                passport = Passport(
+                    series=passport_data["series"],
+                    number=passport_data["number"],
+                    issued_by=passport_data["issued_by"],
+                    issued_date=datetime.date.fromisoformat(passport_data["issued_date"]),
+                    birth_place=passport_data.get("birth_place"),
+                )
+
+        if documents.get("license"):
+            license_data = documents["license"]
+            if license_data:
+                driver_license = DriverLicense(
+                    series=license_data["series"],
+                    number=license_data["number"],
+                    issued_by=license_data["issued_by"],
+                    issued_date=datetime.date.fromisoformat(license_data["issued_date"]),
+                    expires_date=datetime.date.fromisoformat(license_data["expires_date"]),
+                    categories=license_data.get("categories"),
+                )
+
+        return ClientProfile(
+            id=client_data["id"],
+            first_name=client_data["first_name"],
+            last_name=client_data["last_name"],
+            middle_name=client_data["middle_name"],
+            phone=client_data["phone"],
+            email=client_data["email"],
+            telegram_username=client_data["telegram_username"],
+            created_at=client_data["created_at"],
+            updated_at=client_data["updated_at"],
+            passport=passport,
+            driver_license=driver_license,
+        )
+
+    async def _get_client_documents(self, client_id: int) -> dict[str, dict[str, Any] | None]:
+        """Get all documents for a client."""
+        async with self.session_factory() as session:
+            query = select(client_documents_table).where(client_documents_table.c.client_id == client_id)
+            result = await session.execute(query)
+            rows = result.fetchall()
+
+            documents: dict[str, dict[str, Any] | None] = {"passport": None, "license": None}
+
+            for row in rows:
+                if row.document_type == DocumentType.PASSPORT:
+                    documents["passport"] = row.document_data
+                elif row.document_type == DocumentType.DRIVER_LICENSE:
+                    documents["license"] = row.document_data
+
+            return documents
+
+
+class DocumentService:
+    """Service for document operations."""
+
+    def __init__(self, session_factory: async_sessionmaker) -> None:
+        self.session_factory = session_factory
+
+    async def create_passport(self, client_id: int, passport: Passport) -> int:
+        """Create a passport document for client."""
+        async with self.session_factory() as session:
+            query = (
+                insert(client_documents_table)
+                .values(
+                    client_id=client_id,
+                    document_type=DocumentType.PASSPORT,
+                    document_data={
+                        "series": passport.series,
+                        "number": passport.number,
+                        "issued_by": passport.issued_by,
+                        "issued_date": passport.issued_date.isoformat(),
+                        "birth_place": passport.birth_place,
+                    },
+                )
+                .returning(client_documents_table.c.id)
+            )
+
+            result = await session.execute(query)
+            document_id: int = result.scalar_one()
+            await session.commit()
+            return document_id
+
+    async def create_driver_license(self, client_id: int, license_doc: DriverLicense) -> int:
+        """Create a driver license document for client."""
+        async with self.session_factory() as session:
+            query = (
+                insert(client_documents_table)
+                .values(
+                    client_id=client_id,
+                    document_type=DocumentType.DRIVER_LICENSE,
+                    document_data={
+                        "series": license_doc.series,
+                        "number": license_doc.number,
+                        "issued_by": license_doc.issued_by,
+                        "issued_date": license_doc.issued_date.isoformat(),
+                        "expires_date": license_doc.expires_date.isoformat(),
+                        "categories": license_doc.categories,
+                    },
+                )
+                .returning(client_documents_table.c.id)
+            )
+
+            result = await session.execute(query)
+            document_id: int = result.scalar_one()
+            await session.commit()
+            return document_id
+
+    async def has_passport(self, client_id: int) -> bool:
+        """Check if client has passport."""
+        async with self.session_factory() as session:
+            query = select(client_documents_table.c.id).where(
+                client_documents_table.c.client_id == client_id,
+                client_documents_table.c.document_type == DocumentType.PASSPORT,
+            )
+            result = await session.execute(query)
+            return result.fetchone() is not None
+
+    async def has_driver_license(self, client_id: int) -> bool:
+        """Check if client has driver license."""
+        async with self.session_factory() as session:
+            query = select(client_documents_table.c.id).where(
+                client_documents_table.c.client_id == client_id,
+                client_documents_table.c.document_type == DocumentType.DRIVER_LICENSE,
+            )
+            result = await session.execute(query)
+            return result.fetchone() is not None
+
+
+class ServiceFactory:
+    """Factory for creating services with session management."""
+
+    def __init__(self) -> None:
+        self._session_factory = db_manager.session_factory
+
+    async def get_client_service(self) -> ClientService:
+        """Get ClientService with managed session."""
+        return ClientService(self._session_factory)
+
+    async def get_document_service(self) -> DocumentService:
+        """Get DocumentService with managed session."""
+        return DocumentService(self._session_factory)
+
+
+@lru_cache(maxsize=1)
+def get_service_factory() -> ServiceFactory:
+    """Get cached service factory instance."""
+    return ServiceFactory()
