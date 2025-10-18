@@ -1,8 +1,29 @@
 """Utility functions for bot handlers."""
 
 import datetime
+from typing import Any
 
+import orjson
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+
+
+def json_default(o: Any) -> Any:
+    match o:
+        case datetime.date():
+            return o.isoformat()
+        case datetime.datetime():
+            return o.isoformat()
+        case set():
+            return list(o)
+        case frozenset():
+            return list(o)
+        case _:
+            raise TypeError(f"Object of type {type(o).__name__} is not JSON serializable")
+
+
+def json_dumps(obj: Any) -> str:
+    """JSON dumps with custom serialization for common types."""
+    return orjson.dumps(obj, default=json_default).decode("utf-8")
 
 
 async def try_edit_text(

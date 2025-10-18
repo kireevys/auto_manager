@@ -59,6 +59,50 @@ class VehicleSearchStates(StatesGroup):
     """States for vehicle search."""
 
     waiting_for_search_query = State()
+
+
+class VehicleDocumentStates(StatesGroup):
+    """States for vehicle document management."""
+
+    # PTS states
+    waiting_for_pts_series = State()
+    waiting_for_pts_number = State()
+    waiting_for_pts_issued_by = State()
+    waiting_for_pts_issued_date = State()
+    waiting_for_pts_vehicle_mark = State()
+    waiting_for_pts_vehicle_model = State()
+    waiting_for_pts_year = State()
+    waiting_for_pts_vin = State()
+    waiting_for_pts_engine_number = State()
+    waiting_for_pts_body_number = State()
+    waiting_for_pts_color = State()
+    confirm_pts = State()
+
+    # STS states
+    waiting_for_sts_series = State()
+    waiting_for_sts_number = State()
+    waiting_for_sts_issued_by = State()
+    waiting_for_sts_issued_date = State()
+    waiting_for_sts_registration_date = State()
+    waiting_for_sts_vehicle_mark = State()
+    waiting_for_sts_vehicle_model = State()
+    waiting_for_sts_year = State()
+    waiting_for_sts_vin = State()
+    waiting_for_sts_license_plate = State()
+    waiting_for_sts_owner_name = State()
+    waiting_for_sts_owner_address = State()
+    waiting_for_sts_engine_number = State()
+    waiting_for_sts_body_number = State()
+    waiting_for_sts_color = State()
+    confirm_sts = State()
+
+    # DKP states
+    waiting_for_dkp_number = State()
+    waiting_for_dkp_seller_name = State()
+    confirm_dkp = State()
+
+
+class ContractStates(StatesGroup):
     """States for contract management."""
 
     waiting_for_client_selection = State()

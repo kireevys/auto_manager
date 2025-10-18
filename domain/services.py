@@ -1,6 +1,7 @@
 """Domain services for business logic."""
 
 import datetime
+from dataclasses import asdict
 from functools import lru_cache
 from typing import Any
 
@@ -8,8 +9,26 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from domain.models import Client, ClientProfile, DocumentType, DriverLicense, Passport, Phone, Vehicle, VehicleProfile
-from infrastructure.database import client_documents_table, clients_table, db_manager, vehicles_table
+from bot.utils import json_dumps
+from domain.models import (
+    Client,
+    ClientProfile,
+    DocumentType,
+    DriverLicense,
+    Passport,
+    Phone,
+    Vehicle,
+    VehicleDocument,
+    VehicleDocumentType,
+    VehicleProfile,
+)
+from infrastructure.database import (
+    client_documents_table,
+    clients_table,
+    db_manager,
+    vehicle_documents_table,
+    vehicles_table,
+)
 
 
 class ClientService:
@@ -317,6 +336,50 @@ class VehicleService:
                 "updated_at": row.updated_at,
             }
 
+    async def get_vehicle_by_vin(self, vin: str) -> dict[str, Any] | None:
+        """Get vehicle by VIN."""
+        async with self.session_factory() as session:
+            query = select(vehicles_table).where(vehicles_table.c.vin == vin)
+            result = await session.execute(query)
+            row = result.fetchone()
+
+            if not row:
+                return None
+
+            return {
+                "id": row.id,
+                "brand": row.brand,
+                "model": row.model,
+                "year": row.year,
+                "vin": row.vin,
+                "license_plate": row.license_plate,
+                "purchase_price": row.purchase_price,
+                "created_at": row.created_at,
+                "updated_at": row.updated_at,
+            }
+
+    async def get_vehicle_by_license_plate(self, license_plate: str) -> dict[str, Any] | None:
+        """Get vehicle by license plate."""
+        async with self.session_factory() as session:
+            query = select(vehicles_table).where(vehicles_table.c.license_plate == license_plate)
+            result = await session.execute(query)
+            row = result.fetchone()
+
+            if not row:
+                return None
+
+            return {
+                "id": row.id,
+                "brand": row.brand,
+                "model": row.model,
+                "year": row.year,
+                "vin": row.vin,
+                "license_plate": row.license_plate,
+                "purchase_price": row.purchase_price,
+                "created_at": row.created_at,
+                "updated_at": row.updated_at,
+            }
+
     async def get_all_vehicles(self) -> list[dict[str, Any]]:
         """Get all vehicles."""
         async with self.session_factory() as session:
@@ -391,6 +454,88 @@ class VehicleService:
         )
 
 
+class VehicleDocumentService:
+    """Service for vehicle document operations."""
+
+    def __init__(self, session_factory: async_sessionmaker) -> None:
+        self.session_factory = session_factory
+
+    async def create_vehicle_document(self, vehicle_document: VehicleDocument) -> int:
+        """Create a new vehicle document and return its ID."""
+        async with self.session_factory() as session:
+            try:
+                # Serialize document data for JSON storage
+                serialized_data = json_dumps(asdict(vehicle_document.document_data))
+
+                query = (
+                    insert(vehicle_documents_table)
+                    .values(
+                        vehicle_id=vehicle_document.vehicle_id,
+                        document_type=vehicle_document.document_type.value,
+                        document_data=serialized_data,
+                    )
+                    .returning(vehicle_documents_table.c.id)
+                )
+
+                result = await session.execute(query)
+                document_id: int = result.scalar_one()
+                await session.commit()
+                return document_id
+            except IntegrityError as e:
+                await session.rollback()
+                raise ValueError(f"Ошибка создания документа: {e}") from e
+
+    async def get_vehicle_documents(self, vehicle_id: int) -> list[dict[str, Any]]:
+        """Get all documents for a vehicle."""
+        async with self.session_factory() as session:
+            query = (
+                select(vehicle_documents_table)
+                .where(vehicle_documents_table.c.vehicle_id == vehicle_id)
+                .order_by(vehicle_documents_table.c.created_at)
+            )
+            result = await session.execute(query)
+            rows = result.fetchall()
+
+            return [
+                {
+                    "id": row.id,
+                    "vehicle_id": row.vehicle_id,
+                    "document_type": row.document_type,
+                    "document_data": row.document_data,
+                    "created_at": row.created_at,
+                }
+                for row in rows
+            ]
+
+    async def get_vehicle_document_by_id(self, document_id: int) -> dict[str, Any] | None:
+        """Get vehicle document by ID."""
+        async with self.session_factory() as session:
+            query = select(vehicle_documents_table).where(vehicle_documents_table.c.id == document_id)
+            result = await session.execute(query)
+            row = result.fetchone()
+
+            if not row:
+                return None
+
+            return {
+                "id": row.id,
+                "vehicle_id": row.vehicle_id,
+                "document_type": row.document_type,
+                "document_data": row.document_data,
+                "created_at": row.created_at,
+            }
+
+    async def has_document_type(self, vehicle_id: int, document_type: VehicleDocumentType) -> bool:
+        """Check if vehicle has specific document type."""
+        async with self.session_factory() as session:
+            query = select(vehicle_documents_table).where(
+                vehicle_documents_table.c.vehicle_id == vehicle_id,
+                vehicle_documents_table.c.document_type == document_type.value,
+            )
+            result = await session.execute(query)
+            return result.fetchone() is not None
+
+
 class ServiceFactory:
     """Factory for creating services with session management."""
 
@@ -408,6 +553,10 @@ class ServiceFactory:
     async def get_vehicle_service(self) -> VehicleService:
         """Get VehicleService with managed session."""
         return VehicleService(self._session_factory)
+
+    async def get_vehicle_document_service(self) -> VehicleDocumentService:
+        """Get VehicleDocumentService with managed session."""
+        return VehicleDocumentService(self._session_factory)
 
 
 @lru_cache(maxsize=1)

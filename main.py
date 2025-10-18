@@ -16,6 +16,7 @@ from bot.handlers import (
     start,
     vehicles,
 )
+from bot.handlers.vehicle_documents import dkp_router, pts_router, sts_router
 from bot.middleware import AdminMiddleware
 from config import config
 from infrastructure.database import db_manager
@@ -76,6 +77,9 @@ async def main() -> None:
         dp.include_router(start.router)
         dp.include_router(clients.router)
         dp.include_router(vehicles.router)
+        dp.include_router(pts_router)
+        dp.include_router(sts_router)
+        dp.include_router(dkp_router)
         dp.include_router(documents.router)
 
         logger.info("Bot is starting...")

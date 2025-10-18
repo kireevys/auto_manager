@@ -79,6 +79,14 @@ class DocumentType(StrEnum):
     DRIVER_LICENSE = "driver_license"
 
 
+class VehicleDocumentType(StrEnum):
+    """Vehicle document type enumeration."""
+
+    PTS = "pts"  # Паспорт транспортного средства
+    STS = "sts"  # Свидетельство о регистрации транспортного средства
+    DKP = "dkp"  # Договор купли-продажи
+
+
 @dataclass(frozen=True)
 class Passport:
     """Passport document model."""
@@ -103,12 +111,58 @@ class DriverLicense:
 
 
 @dataclass(frozen=True)
-class ClientDocument:
-    """Client document model."""
+class PTS:
+    """PTS (Паспорт транспортного средства) document model."""
 
-    client_id: int
-    document_type: DocumentType
-    document_data: Passport | DriverLicense
+    series: str  # 2 цифры + пробел + 2 буквы (например: "77 УН")
+    number: str  # 6 цифр
+    issued_by: str
+    issued_date: datetime.date
+    vehicle_mark: str
+    vehicle_model: str
+    year: int
+    vin: str
+    engine_number: str | None = None
+    body_number: str | None = None
+    color: str | None = None
+
+
+@dataclass(frozen=True)
+class STS:
+    """STS (Свидетельство о регистрации транспортного средства) document model."""
+
+    series: str  # 2 буквы
+    number: str  # 6 цифр
+    issued_by: str
+    issued_date: datetime.date
+    registration_date: datetime.date
+    vehicle_mark: str
+    vehicle_model: str
+    year: int
+    vin: str
+    license_plate: str
+    owner_name: str
+    owner_address: str
+    engine_number: str | None = None
+    body_number: str | None = None
+    color: str | None = None
+
+
+@dataclass(frozen=True)
+class DKP:
+    """DKP (Договор купли-продажи) document model."""
+
+    contract_number: str
+    seller_name: str
+
+
+@dataclass(frozen=True)
+class VehicleDocument:
+    """Vehicle document model."""
+
+    vehicle_id: int
+    document_type: VehicleDocumentType
+    document_data: PTS | STS | DKP
 
 
 @dataclass(frozen=True)

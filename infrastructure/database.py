@@ -70,6 +70,17 @@ vehicles_table = Table(
 )
 
 
+vehicle_documents_table = Table(
+    "vehicle_documents",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("vehicle_id", Integer, ForeignKey("vehicles.id"), nullable=False),
+    Column("document_type", String(50), nullable=False),
+    Column("document_data", JSON, nullable=False),  # PTS | STS | DKP
+    Column("created_at", DateTime, default=datetime.datetime.now(datetime.UTC)),
+)
+
+
 # Base class for SQLAlchemy models
 Base = metadata
 

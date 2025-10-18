@@ -52,15 +52,29 @@ def get_vehicles_list_keyboard(vehicles: list, page: int = 0, page_size: int = 1
     return InlineKeyboardMarkup(inline_keyboard=keyboard_buttons)
 
 
-def get_vehicle_profile_keyboard(vehicle_id: int) -> InlineKeyboardMarkup:
+def get_vehicle_profile_keyboard(
+    vehicle_id: int, has_pts: bool = False, has_sts: bool = False, has_dkp: bool = False
+) -> InlineKeyboardMarkup:
     """Get vehicle profile keyboard."""
-    keyboard = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="📄 Создать договор", callback_data=f"create_contract_{vehicle_id}")],
-            [InlineKeyboardButton(text="⬅️ Назад к списку", callback_data="back_to_vehicles_list")],
-        ]
+    keyboard_buttons = []
+
+    # Кнопки для документов
+    if not has_pts:
+        keyboard_buttons.append([InlineKeyboardButton(text="📋 Добавить ПТС", callback_data=f"add_pts_{vehicle_id}")])
+    if not has_sts:
+        keyboard_buttons.append([InlineKeyboardButton(text="📄 Добавить СТС", callback_data=f"add_sts_{vehicle_id}")])
+    if not has_dkp:
+        keyboard_buttons.append([InlineKeyboardButton(text="📝 Добавить ДКП", callback_data=f"add_dkp_{vehicle_id}")])
+
+    # Кнопка создания договора
+    keyboard_buttons.append(
+        [InlineKeyboardButton(text="📄 Создать договор", callback_data=f"create_contract_{vehicle_id}")]
     )
-    return keyboard
+
+    # Кнопка назад
+    keyboard_buttons.append([InlineKeyboardButton(text="⬅️ Назад к списку", callback_data="back_to_vehicles_list")])
+
+    return InlineKeyboardMarkup(inline_keyboard=keyboard_buttons)
 
 
 def get_search_no_results_keyboard() -> InlineKeyboardMarkup:
@@ -85,11 +99,11 @@ def get_back_to_vehicles_keyboard() -> InlineKeyboardMarkup:
 
 
 def get_skip_or_back_keyboard() -> InlineKeyboardMarkup:
-    """Get keyboard with skip and back to vehicles menu buttons."""
+    """Get keyboard with autofill and back buttons."""
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="⏭️ Пропустить", callback_data="skip")],
-            [InlineKeyboardButton(text="⬅️ Назад к меню", callback_data="back_to_vehicles")],
+            [InlineKeyboardButton(text="🔄 Автозаполнение", callback_data="autofill_field")],
+            [InlineKeyboardButton(text="⬅️ Назад к автомобилям", callback_data="back_to_vehicles")],
         ]
     )
     return keyboard

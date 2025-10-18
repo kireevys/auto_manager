@@ -14,7 +14,7 @@ from bot.ui.vehicles import (
     get_yes_no_keyboard,
 )
 from bot.utils import try_edit_text
-from domain.models import Vehicle, VehicleProfile
+from domain.models import Vehicle, VehicleDocumentType, VehicleProfile
 from domain.services import get_service_factory
 
 router = Router()
@@ -124,6 +124,17 @@ async def process_vehicle_vin(message: Message, state: FSMContext) -> None:
         )
         return
 
+    # Проверяем уникальность VIN
+    vehicle_service = await get_service_factory().get_vehicle_service()
+    existing_vehicle = await vehicle_service.get_vehicle_by_vin(vin)
+    if existing_vehicle:
+        await message.answer(
+            f"❌ <b>Ошибка</b>\n\nVIN номер <b>{vin}</b> уже существует в базе данных.\n\nВведите другой VIN номер:",
+            reply_markup=get_back_to_vehicles_keyboard(),
+            parse_mode="HTML",
+        )
+        return
+
     await state.update_data(vin=vin)
     await state.set_state(VehicleStates.waiting_for_license_plate)
 
@@ -145,6 +156,18 @@ async def process_vehicle_license_plate(message: Message, state: FSMContext) -> 
         return
 
     license_plate = message.text.strip().upper()
+
+    # Проверяем уникальность госномера
+    vehicle_service = await get_service_factory().get_vehicle_service()
+    existing_vehicle = await vehicle_service.get_vehicle_by_license_plate(license_plate)
+    if existing_vehicle:
+        await message.answer(
+            f"❌ <b>Ошибка</b>\n\nГосномер <b>{license_plate}</b> уже существует в базе данных.\n\nВведите другой госномер:",
+            reply_markup=get_back_to_vehicles_keyboard(),
+            parse_mode="HTML",
+        )
+        return
+
     await state.update_data(license_plate=license_plate)
     await state.set_state(VehicleStates.waiting_for_purchase_price)
 
@@ -329,6 +352,13 @@ async def callback_vehicle_profile(callback: CallbackQuery) -> None:
 
 async def show_vehicle_profile(callback: CallbackQuery, profile: VehicleProfile) -> None:
     """Show vehicle profile."""
+    # Проверяем наличие документов
+    vehicle_document_service = await get_service_factory().get_vehicle_document_service()
+
+    has_pts = await vehicle_document_service.has_document_type(profile.id, VehicleDocumentType.PTS)
+    has_sts = await vehicle_document_service.has_document_type(profile.id, VehicleDocumentType.STS)
+    has_dkp = await vehicle_document_service.has_document_type(profile.id, VehicleDocumentType.DKP)
+
     # Формируем текст профиля
     profile_text = (
         f"🚗 <b>Профиль автомобиля</b>\n\n"
@@ -341,10 +371,22 @@ async def show_vehicle_profile(callback: CallbackQuery, profile: VehicleProfile)
         f"<b>Дата добавления:</b> {profile.created_at.strftime('%d.%m.%Y %H:%M')}\n\n"
     )
 
+    # Добавляем информацию о документах
+    documents_info = []
+    if has_pts:
+        documents_info.append("✅ ПТС")
+    if has_sts:
+        documents_info.append("✅ СТС")
+    if has_dkp:
+        documents_info.append("✅ ДКП")
+
+    if documents_info:
+        profile_text += f"<b>Документы:</b> {', '.join(documents_info)}\n\n"
+
     await try_edit_text(
         callback,
         profile_text,
-        reply_markup=get_vehicle_profile_keyboard(profile.id),
+        reply_markup=get_vehicle_profile_keyboard(profile.id, has_pts, has_sts, has_dkp),
         parse_mode="HTML",
     )
     await callback.answer()
