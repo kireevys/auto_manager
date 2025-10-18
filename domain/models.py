@@ -125,6 +125,13 @@ class Client:
     email: str | None = None
     telegram_username: str | None = None
 
+    def get_full_name(self) -> str:
+        """Получить полное ФИО клиента."""
+        parts = [self.last_name, self.first_name]
+        if self.middle_name:
+            parts.append(self.middle_name)
+        return " ".join(parts)
+
 
 @dataclass(frozen=True)
 class ClientProfile:
@@ -158,22 +165,28 @@ class ClientProfile:
         return self.driver_license is not None
 
 
-# Утилиты для работы с клиентами
-def get_full_name(client: Client) -> str:
-    """Получить полное ФИО."""
-    parts = [client.last_name, client.first_name]
-    if client.middle_name:
-        parts.append(client.middle_name)
-    return " ".join(parts)
+@dataclass(frozen=True)
+class Vehicle:
+    """Vehicle domain model."""
+
+    brand: str
+    model: str
+    year: int
+    vin: str
+    license_plate: str
+    purchase_price: float  # Стоимость покупки автомобиля
 
 
-def search_by_name(clients: list[Client], query: str) -> list[Client]:
-    """Поиск по имени/фамилии."""
-    query_lower = query.lower()
-    return [
-        c
-        for c in clients
-        if query_lower in c.first_name.lower()
-        or query_lower in c.last_name.lower()
-        or query_lower in get_full_name(c).lower()
-    ]
+@dataclass(frozen=True)
+class VehicleProfile:
+    """Vehicle profile model for display."""
+
+    id: int
+    brand: str
+    model: str
+    year: int
+    vin: str
+    license_plate: str
+    purchase_price: float
+    created_at: datetime.datetime
+    updated_at: datetime.datetime

@@ -51,12 +51,14 @@ class VehicleStates(StatesGroup):
     waiting_for_year = State()
     waiting_for_vin = State()
     waiting_for_license_plate = State()
-    waiting_for_price = State()
-    waiting_for_buyout_price = State()
+    waiting_for_purchase_price = State()
     confirm_vehicle = State()
 
 
-class ContractStates(StatesGroup):
+class VehicleSearchStates(StatesGroup):
+    """States for vehicle search."""
+
+    waiting_for_search_query = State()
     """States for contract management."""
 
     waiting_for_client_selection = State()

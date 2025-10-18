@@ -6,6 +6,7 @@ from sqlalchemy import (
     JSON,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     MetaData,
@@ -48,6 +49,26 @@ client_documents_table = Table(
     Column("document_data", JSON, nullable=False),  # Passport | DriverLicense
     Column("created_at", DateTime, default=datetime.datetime.now(datetime.UTC)),
 )
+
+vehicles_table = Table(
+    "vehicles",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("brand", String(100), nullable=False),
+    Column("model", String(100), nullable=False),
+    Column("year", Integer, nullable=False),
+    Column("vin", String(17), nullable=False, unique=True),
+    Column("license_plate", String(20), nullable=False, unique=True),
+    Column("purchase_price", Float, nullable=False),  # Стоимость покупки автомобиля
+    Column("created_at", DateTime, default=datetime.datetime.now(datetime.UTC)),
+    Column(
+        "updated_at",
+        DateTime,
+        default=datetime.datetime.now(datetime.UTC),
+        onupdate=datetime.datetime.now(datetime.UTC),
+    ),
+)
+
 
 # Base class for SQLAlchemy models
 Base = metadata

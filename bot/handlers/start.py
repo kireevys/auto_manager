@@ -7,6 +7,7 @@ from aiogram.types import CallbackQuery, Message
 
 from bot.keyboards import get_main_menu_keyboard
 from bot.ui.clients import get_clients_menu_keyboard
+from bot.ui.vehicles import get_vehicles_menu_keyboard
 from bot.utils import try_edit_text
 
 router = Router()
@@ -21,7 +22,8 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         "🚗 <b>Auto Manager Bot</b>\n\n"
         "Добро пожаловать в систему управления договорами аренды автомобилей с выкупом!\n\n"
         "Возможности бота:\n"
-        "• 👥 Управление клиентами\n\n"
+        "• 👥 Управление клиентами\n"
+        "• 🚗 Управление автомобилями\n\n"
         "Выберите нужное действие в меню ниже:"
     )
 
@@ -89,6 +91,17 @@ async def callback_cancel(callback: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
     await try_edit_text(callback, "❌ Действие отменено.", reply_markup=None)
     await callback.answer()
+
+
+@router.message(F.text == "🚗 Автомобили")
+async def handle_vehicles_button(message: Message, state: FSMContext) -> None:
+    """Handle vehicles button."""
+    await state.clear()
+    await message.answer(
+        "🚗 <b>Управление автомобилями</b>\n\nВыберите действие:",
+        reply_markup=get_vehicles_menu_keyboard(),
+        parse_mode="HTML",
+    )
 
 
 @router.message(F.text == "👥 Клиенты")

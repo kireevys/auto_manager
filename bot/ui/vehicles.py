@@ -1,0 +1,108 @@
+"""Vehicle-specific UI components."""
+
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+
+def get_vehicles_menu_keyboard() -> InlineKeyboardMarkup:
+    """Get vehicles management keyboard."""
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="➕ Добавить автомобиль", callback_data="add_vehicle")],
+            [InlineKeyboardButton(text="📋 Список автомобилей", callback_data="list_vehicles")],
+            [InlineKeyboardButton(text="🔍 Найти автомобиль", callback_data="search_vehicle")],
+            [InlineKeyboardButton(text="⬅️ Назад", callback_data="back_to_main")],
+        ]
+    )
+    return keyboard
+
+
+def get_vehicles_list_keyboard(vehicles: list, page: int = 0, page_size: int = 10) -> InlineKeyboardMarkup:
+    """Get vehicles list keyboard with pagination."""
+    start_idx = page * page_size
+    end_idx = start_idx + page_size
+    page_vehicles = vehicles[start_idx:end_idx]
+
+    keyboard_buttons = []
+
+    # Добавляем автомобили
+    for vehicle in page_vehicles:
+        keyboard_buttons.append(
+            [
+                InlineKeyboardButton(
+                    text=f"🚗 {vehicle['brand']} {vehicle['model']} ({vehicle['license_plate']})",
+                    callback_data=f"vehicle_profile_{vehicle['id']}",
+                )
+            ]
+        )
+
+    # Добавляем навигацию
+    nav_buttons = []
+    if page > 0:
+        nav_buttons.append(InlineKeyboardButton(text="⬅️ Назад", callback_data=f"vehicles_page_{page - 1}"))
+
+    if end_idx < len(vehicles):
+        nav_buttons.append(InlineKeyboardButton(text="Вперед ➡️", callback_data=f"vehicles_page_{page + 1}"))
+
+    if nav_buttons:
+        keyboard_buttons.append(nav_buttons)
+
+    # Кнопка "Назад к меню"
+    keyboard_buttons.append([InlineKeyboardButton(text="⬅️ Назад к меню", callback_data="back_to_vehicles")])
+
+    return InlineKeyboardMarkup(inline_keyboard=keyboard_buttons)
+
+
+def get_vehicle_profile_keyboard(vehicle_id: int) -> InlineKeyboardMarkup:
+    """Get vehicle profile keyboard."""
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📄 Создать договор", callback_data=f"create_contract_{vehicle_id}")],
+            [InlineKeyboardButton(text="⬅️ Назад к списку", callback_data="back_to_vehicles_list")],
+        ]
+    )
+    return keyboard
+
+
+def get_search_no_results_keyboard() -> InlineKeyboardMarkup:
+    """Get keyboard for search with no results."""
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="🔍 Найти автомобиль", callback_data="search_vehicle")],
+            [InlineKeyboardButton(text="⬅️ Назад к меню", callback_data="back_to_vehicles")],
+        ]
+    )
+    return keyboard
+
+
+def get_back_to_vehicles_keyboard() -> InlineKeyboardMarkup:
+    """Get keyboard with back to vehicles menu button."""
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="⬅️ Назад к меню", callback_data="back_to_vehicles")],
+        ]
+    )
+    return keyboard
+
+
+def get_skip_or_back_keyboard() -> InlineKeyboardMarkup:
+    """Get keyboard with skip and back to vehicles menu buttons."""
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="⏭️ Пропустить", callback_data="skip")],
+            [InlineKeyboardButton(text="⬅️ Назад к меню", callback_data="back_to_vehicles")],
+        ]
+    )
+    return keyboard
+
+
+def get_yes_no_keyboard() -> InlineKeyboardMarkup:
+    """Get yes/no confirmation keyboard."""
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="✅ Да", callback_data="yes"),
+                InlineKeyboardButton(text="❌ Нет", callback_data="no"),
+            ]
+        ]
+    )
+    return keyboard

@@ -14,6 +14,7 @@ from bot.handlers import (
     clients,
     documents,
     start,
+    vehicles,
 )
 from bot.middleware import AdminMiddleware
 from config import config
@@ -74,6 +75,7 @@ async def main() -> None:
         # Register routers
         dp.include_router(start.router)
         dp.include_router(clients.router)
+        dp.include_router(vehicles.router)
         dp.include_router(documents.router)
 
         logger.info("Bot is starting...")

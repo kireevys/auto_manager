@@ -17,7 +17,7 @@ from bot.ui.clients import (
 )
 from bot.utils import try_edit_text
 from bot.views.clients import show_client_profile
-from domain.models import Client, Phone, get_full_name
+from domain.models import Client, Phone
 from domain.services import get_service_factory
 
 router = Router()
@@ -117,7 +117,7 @@ async def process_client_phone(message: Message, state: FSMContext) -> None:
 
     confirm_text = (
         "✅ <b>Подтверждение данных клиента</b>\n\n"
-        f"<b>ФИО:</b> {get_full_name(temp_client)}\n"
+        f"<b>ФИО:</b> {temp_client.get_full_name()}\n"
         f"<b>Телефон:</b> {str(temp_client.phone)}\n"
         f"<b>Email:</b> {temp_client.email or 'Не указан'}\n"
         f"<b>Telegram:</b> {temp_client.telegram_username or 'Не указан'}\n\n"

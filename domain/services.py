@@ -8,8 +8,8 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from domain.models import Client, ClientProfile, DocumentType, DriverLicense, Passport, Phone
-from infrastructure.database import client_documents_table, clients_table, db_manager
+from domain.models import Client, ClientProfile, DocumentType, DriverLicense, Passport, Phone, Vehicle, VehicleProfile
+from infrastructure.database import client_documents_table, clients_table, db_manager, vehicles_table
 
 
 class ClientService:
@@ -260,6 +260,137 @@ class DocumentService:
             return result.fetchone() is not None
 
 
+class VehicleService:
+    """Service for vehicle operations."""
+
+    def __init__(self, session_factory: async_sessionmaker) -> None:
+        self.session_factory = session_factory
+
+    async def create_vehicle(self, vehicle: Vehicle) -> int:
+        """Create a new vehicle and return its ID."""
+        async with self.session_factory() as session:
+            try:
+                query = (
+                    insert(vehicles_table)
+                    .values(
+                        brand=vehicle.brand,
+                        model=vehicle.model,
+                        year=vehicle.year,
+                        vin=vehicle.vin,
+                        license_plate=vehicle.license_plate,
+                        purchase_price=vehicle.purchase_price,
+                    )
+                    .returning(vehicles_table.c.id)
+                )
+
+                result = await session.execute(query)
+                vehicle_id: int = result.scalar_one()
+                await session.commit()
+                return vehicle_id
+            except IntegrityError as e:
+                await session.rollback()
+                if "UNIQUE constraint failed: vehicles.vin" in str(e):
+                    raise ValueError(f"Автомобиль с VIN {vehicle.vin} уже существует") from None
+                elif "UNIQUE constraint failed: vehicles.license_plate" in str(e):
+                    raise ValueError(f"Автомобиль с госномером {vehicle.license_plate} уже существует") from None
+                raise ValueError(f"Ошибка создания автомобиля: {e}") from e
+
+    async def get_vehicle_by_id(self, vehicle_id: int) -> dict[str, Any] | None:
+        """Get vehicle by ID."""
+        async with self.session_factory() as session:
+            query = select(vehicles_table).where(vehicles_table.c.id == vehicle_id)
+            result = await session.execute(query)
+            row = result.fetchone()
+
+            if not row:
+                return None
+
+            return {
+                "id": row.id,
+                "brand": row.brand,
+                "model": row.model,
+                "year": row.year,
+                "vin": row.vin,
+                "license_plate": row.license_plate,
+                "purchase_price": row.purchase_price,
+                "created_at": row.created_at,
+                "updated_at": row.updated_at,
+            }
+
+    async def get_all_vehicles(self) -> list[dict[str, Any]]:
+        """Get all vehicles."""
+        async with self.session_factory() as session:
+            query = select(vehicles_table).order_by(vehicles_table.c.brand, vehicles_table.c.model)
+            result = await session.execute(query)
+            rows = result.fetchall()
+
+            return [
+                {
+                    "id": row.id,
+                    "brand": row.brand,
+                    "model": row.model,
+                    "year": row.year,
+                    "vin": row.vin,
+                    "license_plate": row.license_plate,
+                    "purchase_price": row.purchase_price,
+                    "created_at": row.created_at,
+                    "updated_at": row.updated_at,
+                }
+                for row in rows
+            ]
+
+    async def search_vehicles(self, query: str) -> list[dict[str, Any]]:
+        """Search vehicles by brand, model, or license plate."""
+        normalized_query = query.strip()
+
+        async with self.session_factory() as session:
+            search_query = (
+                select(vehicles_table)
+                .where(
+                    vehicles_table.c.brand.like(f"%{normalized_query}%")
+                    | vehicles_table.c.model.like(f"%{normalized_query}%")
+                    | vehicles_table.c.license_plate.like(f"%{normalized_query}%")
+                )
+                .order_by(vehicles_table.c.brand, vehicles_table.c.model)
+            )
+
+            result = await session.execute(search_query)
+            rows = result.fetchall()
+
+            return [
+                {
+                    "id": row.id,
+                    "brand": row.brand,
+                    "model": row.model,
+                    "year": row.year,
+                    "vin": row.vin,
+                    "license_plate": row.license_plate,
+                    "purchase_price": row.purchase_price,
+                    "created_at": row.created_at,
+                    "updated_at": row.updated_at,
+                }
+                for row in rows
+            ]
+
+    async def get_vehicle_profile(self, vehicle_id: int) -> VehicleProfile | None:
+        """Get vehicle profile by ID."""
+        vehicle_data = await self.get_vehicle_by_id(vehicle_id)
+        if not vehicle_data:
+            return None
+
+        return VehicleProfile(
+            id=vehicle_data["id"],
+            brand=vehicle_data["brand"],
+            model=vehicle_data["model"],
+            year=vehicle_data["year"],
+            vin=vehicle_data["vin"],
+            license_plate=vehicle_data["license_plate"],
+            purchase_price=vehicle_data["purchase_price"],
+            created_at=vehicle_data["created_at"],
+            updated_at=vehicle_data["updated_at"],
+        )
+
+
 class ServiceFactory:
     """Factory for creating services with session management."""
 
@@ -273,6 +404,10 @@ class ServiceFactory:
     async def get_document_service(self) -> DocumentService:
         """Get DocumentService with managed session."""
         return DocumentService(self._session_factory)
+
+    async def get_vehicle_service(self) -> VehicleService:
+        """Get VehicleService with managed session."""
+        return VehicleService(self._session_factory)
 
 
 @lru_cache(maxsize=1)
