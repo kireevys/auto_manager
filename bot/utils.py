@@ -1,6 +1,8 @@
 """Utility functions for bot handlers."""
 
 import datetime
+import random
+import string
 from typing import Any
 
 import orjson
@@ -59,3 +61,11 @@ async def try_edit_text(
 
 def parse_date(text: str) -> datetime.date:
     return datetime.datetime.strptime(text.strip(), "%d.%m.%Y").date()
+
+
+def generate_contract_number() -> str:
+    """Generate contract number in format d{date}{random(5)}."""
+    today = datetime.date.today()
+    date_str = today.strftime("%Y%m%d")
+    random_suffix = "".join(random.choices(string.ascii_uppercase + string.digits, k=5))
+    return f"d{date_str}{random_suffix}"

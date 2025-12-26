@@ -313,13 +313,17 @@ async def callback_list_vehicles(callback: CallbackQuery) -> None:
     if not vehicles:
         await try_edit_text(
             callback,
-            "📋 <b>Список автомобилей</b>\n\nАвтомобили не найдены.\nДобавьте первый автомобиль!",
+            "📋 <b>Список автомобилей</b>\n\n"
+            "🏠 Гараж | 🚗 В аренде | 💰 Продан | 🔧 Ремонт\n\n"
+            "Автомобили не найдены.\nДобавьте первый автомобиль!",
             reply_markup=get_vehicles_menu_keyboard(),
         )
     else:
         await try_edit_text(
             callback,
-            f"📋 <b>Список автомобилей</b>\n\nНайдено автомобилей: {len(vehicles)}\n\nВыберите автомобиль:",
+            f"📋 <b>Список автомобилей</b>\n\n"
+            f"🏠 Гараж | 🚗 В аренде | 💰 Продан | 🔧 Ремонт\n\n"
+            f"Найдено автомобилей: {len(vehicles)}\n\nВыберите автомобиль:",
             reply_markup=get_vehicles_list_keyboard(vehicles),
         )
     await callback.answer()

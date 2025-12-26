@@ -35,10 +35,10 @@ async def callback_add_pts(callback: CallbackQuery, state: FSMContext) -> None:
     # Сохраняем данные автомобиля в состоянии
     await state.update_data(
         vehicle_id=vehicle_id,
-        vehicle_brand=vehicle["brand"],
-        vehicle_model=vehicle["model"],
-        vehicle_year=vehicle["year"],
-        vehicle_vin=vehicle["vin"],
+        vehicle_brand=vehicle.brand,
+        vehicle_model=vehicle.model,
+        vehicle_year=vehicle.year,
+        vehicle_vin=vehicle.vin,
     )
     await state.set_state(VehicleDocumentStates.waiting_for_pts_series)
 

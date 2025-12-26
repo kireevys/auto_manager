@@ -9,6 +9,7 @@ def get_main_menu_keyboard() -> ReplyKeyboardMarkup:
         keyboard=[
             [KeyboardButton(text="👥 Клиенты")],
             [KeyboardButton(text="🚗 Автомобили")],
+            [KeyboardButton(text="📋 Заключить договор")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Выберите действие...",

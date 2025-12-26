@@ -21,10 +21,6 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
     welcome_text = (
         "🚗 <b>Auto Manager Bot</b>\n\n"
         "Добро пожаловать в систему управления договорами аренды автомобилей с выкупом!\n\n"
-        "Возможности бота:\n"
-        "• 👥 Управление клиентами\n"
-        "• 🚗 Управление автомобилями\n\n"
-        "Выберите нужное действие в меню ниже:"
     )
 
     await message.answer(welcome_text, reply_markup=get_main_menu_keyboard(), parse_mode="HTML")
@@ -65,21 +61,16 @@ async def callback_back_to_main(callback: CallbackQuery, state: FSMContext) -> N
     """Handle back to main menu callback."""
     await state.clear()
 
-    welcome_text = (
-        "🚗 <b>Auto Manager Bot</b>\n\n"
-        "Добро пожаловать в систему управления договорами аренды автомобилей с выкупом!\n\n"
-        "Возможности бота:\n"
-        "• 👥 Управление клиентами\n\n"
-    )
-
     match callback.message:
         case Message() as message:
             await message.edit_text(
-                welcome_text,
+                "🚗 <b>Auto Manager Bot</b>\n\n"
+                "Добро пожаловать в систему управления договорами аренды автомобилей с выкупом!\n\n"
+                "Выберите действие:",
                 reply_markup=None,
                 parse_mode="HTML",
             )
-            await message.answer("Выберите действие", reply_markup=get_main_menu_keyboard())
+            await message.answer("Выберите действие:", reply_markup=get_main_menu_keyboard())
         case _:
             pass  # InaccessibleMessage или None - ничего не делаем
     await callback.answer()
@@ -110,5 +101,33 @@ async def handle_clients_menu(message: Message) -> None:
     await message.answer(
         "👥 <b>Управление клиентами</b>\n\nВыберите действие:",
         reply_markup=get_clients_menu_keyboard(),
+        parse_mode="HTML",
+    )
+
+
+@router.message(F.text == "📋 Заключить договор")
+async def handle_create_contract(message: Message, state: FSMContext) -> None:
+    """Handle create contract button."""
+    await state.clear()
+
+    # Получаем список клиентов
+    from domain.services import get_service_factory
+
+    client_service = await get_service_factory().get_client_service()
+    clients = await client_service.get_all_clients()
+
+    if not clients:
+        await message.answer(
+            "❌ <b>Нет клиентов</b>\n\nСначала добавьте клиентов для заключения договора.",
+            parse_mode="HTML",
+        )
+        return
+
+    # Используем новые UI компоненты для договоров
+    from bot.ui.contracts import get_contract_search_options_keyboard
+
+    await message.answer(
+        "👤 <b>Выбор клиента для договора</b>\n\nВыберите способ поиска клиента:",
+        reply_markup=get_contract_search_options_keyboard(),
         parse_mode="HTML",
     )

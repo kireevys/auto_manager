@@ -106,11 +106,12 @@ class ContractStates(StatesGroup):
     """States for contract management."""
 
     waiting_for_client_selection = State()
+    waiting_for_client_search = State()
     waiting_for_vehicle_selection = State()
-    waiting_for_start_date = State()
-    waiting_for_duration = State()
+    waiting_for_vehicle_search = State()
     waiting_for_monthly_payment = State()
     waiting_for_payment_day = State()
+    waiting_for_buyout_amount = State()
     confirm_contract = State()
 
 

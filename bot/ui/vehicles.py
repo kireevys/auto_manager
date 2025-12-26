@@ -2,6 +2,8 @@
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from domain.models import Vehicle, VehicleStatus
+
 
 def get_vehicles_menu_keyboard() -> InlineKeyboardMarkup:
     """Get vehicles management keyboard."""
@@ -16,7 +18,7 @@ def get_vehicles_menu_keyboard() -> InlineKeyboardMarkup:
     return keyboard
 
 
-def get_vehicles_list_keyboard(vehicles: list, page: int = 0, page_size: int = 10) -> InlineKeyboardMarkup:
+def get_vehicles_list_keyboard(vehicles: list[Vehicle], page: int = 0, page_size: int = 10) -> InlineKeyboardMarkup:
     """Get vehicles list keyboard with pagination."""
     start_idx = page * page_size
     end_idx = start_idx + page_size
@@ -26,11 +28,19 @@ def get_vehicles_list_keyboard(vehicles: list, page: int = 0, page_size: int = 1
 
     # Добавляем автомобили
     for vehicle in page_vehicles:
+        # Определяем эмодзи статуса
+        status_emoji = {
+            VehicleStatus.GARAGE: "🏠",
+            VehicleStatus.RENTED: "🚗",
+            VehicleStatus.SOLD: "💰",
+            VehicleStatus.REPAIR: "🔧",
+        }.get(vehicle.status, "❓")
+
         keyboard_buttons.append(
             [
                 InlineKeyboardButton(
-                    text=f"🚗 {vehicle['brand']} {vehicle['model']} ({vehicle['license_plate']})",
-                    callback_data=f"vehicle_profile_{vehicle['id']}",
+                    text=f"{status_emoji} {vehicle.brand} {vehicle.model} ({vehicle.license_plate})",
+                    callback_data=f"vehicle_profile_{vehicle.id}",
                 )
             ]
         )

@@ -60,6 +60,7 @@ vehicles_table = Table(
     Column("vin", String(17), nullable=False, unique=True),
     Column("license_plate", String(20), nullable=False, unique=True),
     Column("purchase_price", Float, nullable=False),  # Стоимость покупки автомобиля
+    Column("status", String(20), nullable=False, default="garage"),  # Статус автомобиля
     Column("created_at", DateTime, default=datetime.datetime.now(datetime.UTC)),
     Column(
         "updated_at",
@@ -67,6 +68,19 @@ vehicles_table = Table(
         default=datetime.datetime.now(datetime.UTC),
         onupdate=datetime.datetime.now(datetime.UTC),
     ),
+)
+
+contracts_table = Table(
+    "contracts",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("contract_number", String(50), nullable=False, unique=True),
+    Column("client_id", Integer, ForeignKey("clients.id"), nullable=False),
+    Column("vehicle_id", Integer, ForeignKey("vehicles.id"), nullable=False),
+    Column("monthly_payment", Float, nullable=False),
+    Column("payment_day", Integer, nullable=False),  # День месяца для оплаты (1-31)
+    Column("buyout_amount", Float, nullable=False),
+    Column("created_at", DateTime, default=datetime.datetime.now(datetime.UTC)),
 )
 
 

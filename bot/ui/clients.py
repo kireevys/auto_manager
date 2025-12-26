@@ -2,6 +2,8 @@
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from domain.models import Client
+
 
 def get_clients_menu_keyboard() -> InlineKeyboardMarkup:
     """Get clients management keyboard."""
@@ -16,7 +18,7 @@ def get_clients_menu_keyboard() -> InlineKeyboardMarkup:
     return keyboard
 
 
-def get_clients_list_keyboard(clients: list, page: int = 0, page_size: int = 10) -> InlineKeyboardMarkup:
+def get_clients_list_keyboard(clients: list[Client], page: int = 0, page_size: int = 10) -> InlineKeyboardMarkup:
     """Get clients list keyboard with pagination."""
     start_idx = page * page_size
     end_idx = start_idx + page_size
@@ -27,7 +29,7 @@ def get_clients_list_keyboard(clients: list, page: int = 0, page_size: int = 10)
     # Добавляем клиентов
     for client in page_clients:
         keyboard_buttons.append(
-            [InlineKeyboardButton(text=f"👤 {client['full_name']}", callback_data=f"client_profile_{client['id']}")]
+            [InlineKeyboardButton(text=f"👤 {client.get_full_name()}", callback_data=f"client_profile_{client.id}")]
         )
 
     # Добавляем навигацию

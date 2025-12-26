@@ -12,6 +12,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 
 from bot.handlers import (
     clients,
+    contracts,
     documents,
     start,
     vehicles,
@@ -77,6 +78,7 @@ async def main() -> None:
         dp.include_router(start.router)
         dp.include_router(clients.router)
         dp.include_router(vehicles.router)
+        dp.include_router(contracts.router)
         dp.include_router(pts_router)
         dp.include_router(sts_router)
         dp.include_router(dkp_router)

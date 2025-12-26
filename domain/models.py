@@ -6,6 +6,15 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 
+class VehicleStatus(StrEnum):
+    """Vehicle status enumeration."""
+
+    GARAGE = "garage"  # В гараже
+    RENTED = "rented"  # В аренде
+    SOLD = "sold"  # Выкуплен
+    REPAIR = "repair"  # В ремонте
+
+
 class Phone:
     """Phone number with validation and formatting."""
 
@@ -157,6 +166,19 @@ class DKP:
 
 
 @dataclass(frozen=True)
+class Contract:
+    """Contract (rent-to-own) domain model."""
+
+    contract_number: str
+    client_id: int
+    vehicle_id: int
+    monthly_payment: float
+    payment_day: int  # День месяца для оплаты (1-31)
+    buyout_amount: float
+    created_at: datetime.datetime
+
+
+@dataclass(frozen=True)
 class VehicleDocument:
     """Vehicle document model."""
 
@@ -178,6 +200,11 @@ class Client:
     middle_name: str | None = None
     email: str | None = None
     telegram_username: str | None = None
+
+    # Системные поля
+    id: int | None = None
+    created_at: datetime.datetime | None = None
+    updated_at: datetime.datetime | None = None
 
     def get_full_name(self) -> str:
         """Получить полное ФИО клиента."""
@@ -229,6 +256,12 @@ class Vehicle:
     vin: str
     license_plate: str
     purchase_price: float  # Стоимость покупки автомобиля
+    status: VehicleStatus = VehicleStatus.GARAGE
+
+    # Системные поля
+    id: int | None = None
+    created_at: datetime.datetime | None = None
+    updated_at: datetime.datetime | None = None
 
 
 @dataclass(frozen=True)

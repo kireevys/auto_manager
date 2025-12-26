@@ -385,8 +385,6 @@ async def callback_back_to_main(callback: CallbackQuery, state: FSMContext) -> N
     welcome_text = (
         "🚗 <b>Auto Manager Bot</b>\n\n"
         "Добро пожаловать в систему управления договорами аренды автомобилей с выкупом!\n\n"
-        "Возможности бота:\n"
-        "• 👥 Управление клиентами\n\n"
     )
 
     match callback.message:

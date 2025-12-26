@@ -5,7 +5,7 @@ from dataclasses import asdict
 from functools import lru_cache
 from typing import Any
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -13,6 +13,7 @@ from bot.utils import json_dumps
 from domain.models import (
     Client,
     ClientProfile,
+    Contract,
     DocumentType,
     DriverLicense,
     Passport,
@@ -21,10 +22,12 @@ from domain.models import (
     VehicleDocument,
     VehicleDocumentType,
     VehicleProfile,
+    VehicleStatus,
 )
 from infrastructure.database import (
     client_documents_table,
     clients_table,
+    contracts_table,
     db_manager,
     vehicle_documents_table,
     vehicles_table,
@@ -64,7 +67,7 @@ class ClientService:
                     raise ValueError(f"Клиент с номером телефона {str(client.phone)} уже существует") from None
                 raise ValueError(f"Ошибка создания клиента: {e}") from e
 
-    async def get_client_by_id(self, client_id: int) -> dict[str, Any] | None:
+    async def get_client_by_id(self, client_id: int) -> Client | None:
         """Get client by ID."""
         async with self.session_factory() as session:
             query = select(clients_table).where(clients_table.c.id == client_id)
@@ -74,19 +77,19 @@ class ClientService:
             if not row:
                 return None
 
-            return {
-                "id": row.id,
-                "first_name": row.first_name,
-                "last_name": row.last_name,
-                "middle_name": row.middle_name,
-                "phone": Phone(row.phone),
-                "email": row.email,
-                "telegram_username": row.telegram_username,
-                "created_at": row.created_at,
-                "updated_at": row.updated_at,
-            }
+            return Client(
+                id=row.id,
+                first_name=row.first_name,
+                last_name=row.last_name,
+                middle_name=row.middle_name,
+                phone=Phone(row.phone),
+                email=row.email,
+                telegram_username=row.telegram_username,
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+            )
 
-    async def get_all_clients(self) -> list[dict[str, Any]]:
+    async def get_all_clients(self) -> list[Client]:
         """Get all clients."""
         async with self.session_factory() as session:
             query = select(clients_table).order_by(clients_table.c.last_name, clients_table.c.first_name)
@@ -94,18 +97,21 @@ class ClientService:
             rows = result.fetchall()
 
             return [
-                {
-                    "id": row.id,
-                    "full_name": f"{row.last_name} {row.first_name} {row.middle_name or ''}".strip(),
-                    "phone": Phone(row.phone),
-                    "email": row.email,
-                    "telegram_username": row.telegram_username,
-                    "created_at": row.created_at,
-                }
+                Client(
+                    id=row.id,
+                    first_name=row.first_name,
+                    last_name=row.last_name,
+                    middle_name=row.middle_name,
+                    phone=Phone(row.phone),
+                    email=row.email,
+                    telegram_username=row.telegram_username,
+                    created_at=row.created_at,
+                    updated_at=row.updated_at,
+                )
                 for row in rows
             ]
 
-    async def search_clients(self, query: str) -> list[dict[str, Any]]:
+    async def search_clients(self, query: str) -> list[Client]:
         """Search clients by last name or phone."""
         normalized_query = query.strip()
 
@@ -123,14 +129,17 @@ class ClientService:
             rows = result.fetchall()
 
             return [
-                {
-                    "id": row.id,
-                    "full_name": f"{row.last_name} {row.first_name} {row.middle_name or ''}".strip(),
-                    "phone": Phone(row.phone),
-                    "email": row.email,
-                    "telegram_username": row.telegram_username,
-                    "created_at": row.created_at,
-                }
+                Client(
+                    id=row.id,
+                    first_name=row.first_name,
+                    last_name=row.last_name,
+                    middle_name=row.middle_name,
+                    phone=Phone(row.phone),
+                    email=row.email,
+                    telegram_username=row.telegram_username,
+                    created_at=row.created_at,
+                    updated_at=row.updated_at,
+                )
                 for row in rows
             ]
 
@@ -171,16 +180,19 @@ class ClientService:
                     categories=license_data.get("categories"),
                 )
 
+        if not client_data.id or not client_data.created_at or not client_data.updated_at:
+            return None
+
         return ClientProfile(
-            id=client_data["id"],
-            first_name=client_data["first_name"],
-            last_name=client_data["last_name"],
-            middle_name=client_data["middle_name"],
-            phone=client_data["phone"],
-            email=client_data["email"],
-            telegram_username=client_data["telegram_username"],
-            created_at=client_data["created_at"],
-            updated_at=client_data["updated_at"],
+            id=client_data.id,
+            first_name=client_data.first_name,
+            last_name=client_data.last_name,
+            middle_name=client_data.middle_name,
+            phone=client_data.phone,
+            email=client_data.email,
+            telegram_username=client_data.telegram_username,
+            created_at=client_data.created_at,
+            updated_at=client_data.updated_at,
             passport=passport,
             driver_license=driver_license,
         )
@@ -298,6 +310,7 @@ class VehicleService:
                         vin=vehicle.vin,
                         license_plate=vehicle.license_plate,
                         purchase_price=vehicle.purchase_price,
+                        status=vehicle.status.value,
                     )
                     .returning(vehicles_table.c.id)
                 )
@@ -314,7 +327,7 @@ class VehicleService:
                     raise ValueError(f"Автомобиль с госномером {vehicle.license_plate} уже существует") from None
                 raise ValueError(f"Ошибка создания автомобиля: {e}") from e
 
-    async def get_vehicle_by_id(self, vehicle_id: int) -> dict[str, Any] | None:
+    async def get_vehicle_by_id(self, vehicle_id: int) -> Vehicle | None:
         """Get vehicle by ID."""
         async with self.session_factory() as session:
             query = select(vehicles_table).where(vehicles_table.c.id == vehicle_id)
@@ -324,17 +337,18 @@ class VehicleService:
             if not row:
                 return None
 
-            return {
-                "id": row.id,
-                "brand": row.brand,
-                "model": row.model,
-                "year": row.year,
-                "vin": row.vin,
-                "license_plate": row.license_plate,
-                "purchase_price": row.purchase_price,
-                "created_at": row.created_at,
-                "updated_at": row.updated_at,
-            }
+            return Vehicle(
+                id=row.id,
+                brand=row.brand,
+                model=row.model,
+                year=row.year,
+                vin=row.vin,
+                license_plate=row.license_plate,
+                purchase_price=row.purchase_price,
+                status=VehicleStatus(row.status),
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+            )
 
     async def get_vehicle_by_vin(self, vin: str) -> dict[str, Any] | None:
         """Get vehicle by VIN."""
@@ -380,7 +394,7 @@ class VehicleService:
                 "updated_at": row.updated_at,
             }
 
-    async def get_all_vehicles(self) -> list[dict[str, Any]]:
+    async def get_all_vehicles(self) -> list[Vehicle]:
         """Get all vehicles."""
         async with self.session_factory() as session:
             query = select(vehicles_table).order_by(vehicles_table.c.brand, vehicles_table.c.model)
@@ -388,21 +402,22 @@ class VehicleService:
             rows = result.fetchall()
 
             return [
-                {
-                    "id": row.id,
-                    "brand": row.brand,
-                    "model": row.model,
-                    "year": row.year,
-                    "vin": row.vin,
-                    "license_plate": row.license_plate,
-                    "purchase_price": row.purchase_price,
-                    "created_at": row.created_at,
-                    "updated_at": row.updated_at,
-                }
+                Vehicle(
+                    id=row.id,
+                    brand=row.brand,
+                    model=row.model,
+                    year=row.year,
+                    vin=row.vin,
+                    license_plate=row.license_plate,
+                    purchase_price=row.purchase_price,
+                    status=VehicleStatus(row.status),
+                    created_at=row.created_at,
+                    updated_at=row.updated_at,
+                )
                 for row in rows
             ]
 
-    async def search_vehicles(self, query: str) -> list[dict[str, Any]]:
+    async def search_vehicles(self, query: str) -> list[Vehicle]:
         """Search vehicles by brand, model, or license plate."""
         normalized_query = query.strip()
 
@@ -421,17 +436,18 @@ class VehicleService:
             rows = result.fetchall()
 
             return [
-                {
-                    "id": row.id,
-                    "brand": row.brand,
-                    "model": row.model,
-                    "year": row.year,
-                    "vin": row.vin,
-                    "license_plate": row.license_plate,
-                    "purchase_price": row.purchase_price,
-                    "created_at": row.created_at,
-                    "updated_at": row.updated_at,
-                }
+                Vehicle(
+                    id=row.id,
+                    brand=row.brand,
+                    model=row.model,
+                    year=row.year,
+                    vin=row.vin,
+                    license_plate=row.license_plate,
+                    purchase_price=row.purchase_price,
+                    status=VehicleStatus(row.status),
+                    created_at=row.created_at,
+                    updated_at=row.updated_at,
+                )
                 for row in rows
             ]
 
@@ -441,17 +457,27 @@ class VehicleService:
         if not vehicle_data:
             return None
 
+        if not vehicle_data.id or not vehicle_data.created_at or not vehicle_data.updated_at:
+            return None
+
         return VehicleProfile(
-            id=vehicle_data["id"],
-            brand=vehicle_data["brand"],
-            model=vehicle_data["model"],
-            year=vehicle_data["year"],
-            vin=vehicle_data["vin"],
-            license_plate=vehicle_data["license_plate"],
-            purchase_price=vehicle_data["purchase_price"],
-            created_at=vehicle_data["created_at"],
-            updated_at=vehicle_data["updated_at"],
+            id=vehicle_data.id,
+            brand=vehicle_data.brand,
+            model=vehicle_data.model,
+            year=vehicle_data.year,
+            vin=vehicle_data.vin,
+            license_plate=vehicle_data.license_plate,
+            purchase_price=vehicle_data.purchase_price,
+            created_at=vehicle_data.created_at,
+            updated_at=vehicle_data.updated_at,
         )
+
+    async def update_vehicle_status(self, vehicle_id: int, status: str) -> None:
+        """Update vehicle status."""
+        async with self.session_factory() as session:
+            query = update(vehicles_table).where(vehicles_table.c.id == vehicle_id).values(status=status)
+            await session.execute(query)
+            await session.commit()
 
 
 class VehicleDocumentService:
@@ -536,6 +562,46 @@ class VehicleDocumentService:
             return result.fetchone() is not None
 
 
+class ContractService:
+    """Service for contract management."""
+
+    def __init__(self, session_factory: async_sessionmaker) -> None:
+        self._session_factory = session_factory
+
+    async def create_contract(self, contract: Contract) -> int:
+        """Create a new contract and return its ID."""
+        async with self._session_factory() as session:
+            query = (
+                insert(contracts_table)
+                .values(
+                    contract_number=contract.contract_number,
+                    client_id=contract.client_id,
+                    vehicle_id=contract.vehicle_id,
+                    monthly_payment=contract.monthly_payment,
+                    payment_day=contract.payment_day,
+                    buyout_amount=contract.buyout_amount,
+                    created_at=contract.created_at,
+                )
+                .returning(contracts_table.c.id)
+            )
+            result = await session.execute(query)
+            contract_id: int = result.scalar_one()
+            await session.commit()
+            return contract_id
+
+    async def get_contracts_by_client(self, client_id: int) -> list[dict[str, Any]]:
+        """Get all contracts for a client."""
+        async with self._session_factory() as session:
+            result = await session.execute(select(contracts_table).where(contracts_table.c.client_id == client_id))
+            return [dict(row._mapping) for row in result.fetchall()]
+
+    async def get_contracts_by_vehicle(self, vehicle_id: int) -> list[dict[str, Any]]:
+        """Get all contracts for a vehicle."""
+        async with self._session_factory() as session:
+            result = await session.execute(select(contracts_table).where(contracts_table.c.vehicle_id == vehicle_id))
+            return [dict(row._mapping) for row in result.fetchall()]
+
+
 class ServiceFactory:
     """Factory for creating services with session management."""
 
@@ -557,6 +623,10 @@ class ServiceFactory:
     async def get_vehicle_document_service(self) -> VehicleDocumentService:
         """Get VehicleDocumentService with managed session."""
         return VehicleDocumentService(self._session_factory)
+
+    async def get_contract_service(self) -> ContractService:
+        """Get ContractService with managed session."""
+        return ContractService(self._session_factory)
 
 
 @lru_cache(maxsize=1)
